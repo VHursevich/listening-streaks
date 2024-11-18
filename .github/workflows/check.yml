@@ -9,3 +9,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 check.py
+      - run: python3 -m unittest -v
+      - run: python3 -m diary examples/*.csv --zone Europe/Berlin --month 2024-10
