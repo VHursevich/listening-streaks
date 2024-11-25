@@ -25,8 +25,13 @@ def records(stream):
 
 
 def union(intervals):
+    def utc(a, b):
+        if a.microsecond or b.microsecond or a.tzinfo is None or b.tzinfo is None:
+            raise ValueError("use aware whole-second timestamps")
+        return a.astimezone(timezone.utc), b.astimezone(timezone.utc)
+
     merged = []
-    for a, b in sorted(intervals):
+    for a, b in sorted(utc(*pair) for pair in intervals):
         if b <= a:
             raise ValueError("invalid interval")
         if merged and a <= merged[-1][1]:
@@ -38,20 +43,24 @@ def union(intervals):
 
 def local_days(intervals, zone):
     """Cut UTC spans at changes of local date, never assume a 24-hour day."""
+
+    def signature(when):
+        local = when.astimezone(zone)
+        return local.date(), local.utcoffset()
+
     days = Counter()
     for a, b in union(intervals):
-        if a.microsecond or b.microsecond or a.tzinfo is None or b.tzinfo is None:
-            raise ValueError("use aware whole-second timestamps")
-        a, b = a.astimezone(timezone.utc), b.astimezone(timezone.utc)
         while a < b:
-            day = a.astimezone(zone).date()
+            current = signature(a)
+            day = current[0]
             span = min(int((b - a).total_seconds()), 3600)
-            if (a + timedelta(seconds=span - 1)).astimezone(zone).date() != day:
-                # Search for the first second assigned to the next date.
+            if signature(a + timedelta(seconds=span - 1)) != current:
+                # A rollback just after midnight can return to the same date.
+                # Include the offset so the intervening minutes remain visible.
                 lo, hi = 0, span - 1
                 while lo + 1 < hi:
                     mid = (lo + hi) // 2
-                    if (a + timedelta(seconds=mid)).astimezone(zone).date() == day:
+                    if signature(a + timedelta(seconds=mid)) == current:
                         lo = mid
                     else:
                         hi = mid

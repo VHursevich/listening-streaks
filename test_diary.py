@@ -74,3 +74,17 @@ class Calendar(unittest.TestCase):
             result = local_days(events, BERLIN)
             self.assertEqual(sum(result.values()), len(truth))
             self.assertEqual(result[date(2024, 10, 26)], sum(i < 60 for i in truth))
+
+
+class MidnightRollback(unittest.TestCase):
+    def test_newfoundland(self):
+        start = instant("2006-10-29T02:00:00Z")
+        zone = ZoneInfo("America/St_Johns")
+        days = local_days([(start, start + timedelta(hours=1))], zone)
+        self.assertEqual(days, {date(2006, 10, 28): 3540, date(2006, 10, 29): 60})
+
+    def test_repeated_hour_as_wall_times(self):
+        a = instant("2024-10-27T00:30:00Z")
+        b = instant("2024-10-27T01:30:00Z")
+        days = local_days([(a.astimezone(BERLIN), b.astimezone(BERLIN))], BERLIN)
+        self.assertEqual(sum(days.values()), 3600)
